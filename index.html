@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0d1f2b">
+<!-- Himoya: sahifa faqat o'zi va kerakli Google/Firebase manzillariga ulana oladi (begona saytga ma'lumot yuborib bo'lmaydi). Kutubxonaga yangi tashqi manzil qo'shsangiz — shu yerga ham qo'shing. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://telegram.org https://www.google.com/recaptcha/; connect-src 'self' https://*.googleapis.com https://*.google.com https://*.googleusercontent.com https://*.firebaseapp.com https://www.youtube.com; frame-src https://*.firebaseapp.com https://accounts.google.com https://*.google.com; img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com https://*.ytimg.com https://*.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <script>
 /* Kun/tun mavzusi: saqlangan tanlov, bo'lmasa qurilma sozlamasi */
 (function(){try{var s=localStorage.getItem('theme');var d=s?s==='dark':(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
@@ -20,6 +23,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 
 <style>
 :root{
@@ -134,6 +138,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;white-space:
 
 /* ── SECTIONS GRID ──────────────────────────────────────────────── */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.course-head{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;margin:14px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--border);font-size:17px;font-weight:800;color:var(--text)}
+.course-head:first-child{margin-top:0}
+.course-head small{font-size:12px;font-weight:500;color:var(--sub)}
+.course-head.empty-admin{min-height:56px;align-items:center;padding:10px 14px;border:2px dashed var(--border);border-radius:12px}
 .sec-card{
   background:var(--card);border:1px solid var(--border);border-radius:var(--r);
   padding:20px;box-shadow:var(--shadow);cursor:pointer;transition:.15s;position:relative;
@@ -920,6 +928,10 @@ html{overflow-x:clip}
       <input type="text" id="newSectionName" maxlength="80" onkeydown="if(event.key==='Enter'){submitNewSection()}" data-i-ph="sectionPh" placeholder="Masalan: Astrofizika">
       <div class="hint" data-i="autoTrHint">Rusça va inglizça nomlar avtomatik tarjima qilinadi.</div>
     </div>
+    <div class="field">
+      <label data-i="courseLbl">Kurs</label>
+      <select id="newSectionCourse" class="course-sel"></select>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modalSection')" data-i="cancel">Bekor qiliş</button>
       <button class="btn btn-primary" id="addSectionBtn" onclick="submitNewSection()" data-i="add">Qöşiş</button>
@@ -1009,6 +1021,10 @@ html{overflow-x:clip}
       <input type="url" id="editSecNb" maxlength="500" placeholder="https://notebooklm.google.com/notebook/..." aria-label="Notebook">
       <div class="hint" data-i="secAiHint"></div>
     </div>
+    <div class="field">
+      <label data-i="courseLbl">Kurs</label>
+      <select id="editSecCourse" class="course-sel"></select>
+    </div>
     <button type="button" class="btn btn-outline btn-sm" id="autoTrBtn" onclick="autoTranslateEditFields()" style="margin-top:-6px;margin-bottom:14px" data-i="autoTrBtn">🌐 Avtomatik tarjima qiliş</button>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modalEditSection')" data-i="cancel">Bekor qiliş</button>
@@ -1087,6 +1103,10 @@ const firebaseConfig = {
   appId: "1:609432879673:web:5c6ec5fe7bf03cbba403e8"
 };
 firebase.initializeApp(firebaseConfig);
+// App Check (ixtiyoriy, lekin tavsiya etiladi): bazani faqat shu saytdan kelgan so'rovlarga ochadi (skript/bot bilan o'qib-yuklab bo'lmaydi).
+// reCAPTCHA v3 saytining ochiq kalitini qo'ying (README_HIMOYA.md, 6-qadam). Bo'sh qolsa — o'chirilgan.
+const APPCHECK_SITE_KEY = "";
+try{ if(APPCHECK_SITE_KEY && firebase.appCheck){ firebase.appCheck().activate(APPCHECK_SITE_KEY, true); } }catch(e){ console.warn('App Check yoqilmadi:', e.message); }
 const auth = firebase.auth();
 const db = firebase.firestore();
 
@@ -1196,6 +1216,8 @@ uz:{
   errNoServer:"Serverga ulanib bölmadi ({msg})", netErr:"tarmoq xatosi", errEmpty:"Fayl böş",
   sending:"Yuborilmoqda…", connecting:"Kutubxona bilan ulanmoqda…", finalizing:"100%  —  Kutubxonada yakunlanmoqda…",
   finalizeErr:"Yakunlaşda xatolik", switching:"Muqobil usulga ötilmoqda…", chunkErr:"Bölakni yuborişda xatolik",
+  courseLbl:"Kurs", courseK1:"1-kurs", courseK2:"2-kurs", courseK3:"3-kurs", courseK4:"4-kurs", courseMag:"Magistratura", courseOther:"Boşqa fanlar", courseEmptyHint:"Bu yerga bölimlarni surib qöying",
+  retrying:"Aloqa beqaror — qayta uriniş ({n})…", offlineWait:"Internet yöq — qaytguncha kutilmoqda…",
   notFinished:"Yuklaş yakunlanmadi — Kutubxona tasdiq bermadi. Qayta urinib köring.",
   sessionFail:"Yuklaş sessiyasi oçilmadi",
   bigFile:"Katta fayl ({mb} MB) oddiy usulda yuklanmaydi — kutubxona sozlamalarini tekşiring.",
@@ -1301,6 +1323,8 @@ ru:{
   errNoServer:"Не удалось подключиться к серверу ({msg})", netErr:"сетевая ошибка", errEmpty:"Файл пустой",
   sending:"Отправка…", connecting:"Подключение к библиотеке…", finalizing:"100%  —  Завершение в библиотеке…",
   finalizeErr:"Ошибка при завершении", switching:"Переключение на запасной способ…", chunkErr:"Ошибка при отправке части файла",
+  courseLbl:"Курс", courseK1:"1 курс", courseK2:"2 курс", courseK3:"3 курс", courseK4:"4 курс", courseMag:"Магистратура", courseOther:"Другие предметы", courseEmptyHint:"Перетащите сюда разделы",
+  retrying:"Нестабильное соединение — повторная попытка ({n})…", offlineWait:"Нет интернета — ждём восстановления…",
   notFinished:"Загрузка не завершена — библиотека не подтвердила. Попробуйте ещё раз.",
   sessionFail:"Не удалось открыть сеанс загрузки",
   bigFile:"Большой файл ({mb} МБ) нельзя загрузить обычным способом — проверьте настройки библиотеки.",
@@ -1406,6 +1430,8 @@ en:{
   errNoServer:"Couldn't connect to the server ({msg})", netErr:"network error", errEmpty:"The file is empty",
   sending:"Sending…", connecting:"Connecting to the library…", finalizing:"100%  —  Finalizing in the library…",
   finalizeErr:"Error while finalizing", switching:"Switching to the fallback method…", chunkErr:"Error sending a file chunk",
+  courseLbl:"Year", courseK1:"Year 1", courseK2:"Year 2", courseK3:"Year 3", courseK4:"Year 4", courseMag:"Master's", courseOther:"Other subjects", courseEmptyHint:"Drag sections here",
+  retrying:"Unstable connection — retrying ({n})…", offlineWait:"You are offline — waiting for the connection…",
   notFinished:"The upload didn't finish — the library didn't confirm it. Please try again.",
   sessionFail:"Couldn't open an upload session",
   bigFile:"A large file ({mb} MB) can't be uploaded the regular way — check the library's upload settings.",
@@ -1563,6 +1589,25 @@ const EXT_TYPE = {
   '.ppt':'pptx', '.pptx':'pptx'
 };
 const ALLOWED_EXT_HINT = '.doc, .docx, .pdf, .ppt, .pptx';
+
+/* ---- Fanlar kurslar bo'yicha guruhlanadi ---- */
+const COURSES = [
+  {key:'k1', i:'courseK1'}, {key:'k2', i:'courseK2'}, {key:'k3', i:'courseK3'}, {key:'k4', i:'courseK4'},
+  {key:'mag', i:'courseMag'}, {key:'other', i:'courseOther'}
+];
+const COURSE_KEYS = COURSES.map(c => c.key);
+function courseOf(s){ return (s && COURSE_KEYS.includes(s.course)) ? s.course : 'other'; }   // kursi belgilanmagan bo'limlar "Boshqa fanlar" da turadi
+function courseHeadHtml(c, empty){
+  const em = !!(empty && isAdmin);
+  return `<div class="course-head${em ? ' empty-admin' : ''}" data-id="h:${c.key}"><span>${escapeHtml(t(c.i))}</span>${em ? `<small>${escapeHtml(t('courseEmptyHint'))}</small>` : ''}</div>`;
+}
+function fillCourseSelects(){
+  document.querySelectorAll('select.course-sel').forEach(sel => {
+    const v = sel.value || 'other';
+    sel.innerHTML = COURSES.map(c => `<option value="${c.key}">${escapeHtml(t(c.i))}</option>`).join('');
+    sel.value = v;
+  });
+}
 const BANNED_WORDS = ["porno","xxx","seks video","banned_placeholder"];
 
 // Bo'lak hajmlari: 256 KB ga karrali bo'lishi SHART (Drive talabi).
@@ -1612,6 +1657,7 @@ function applyStatic(){
   document.title = t('siteTitle');
   document.querySelectorAll('[data-i]').forEach(el => { el.textContent = t(el.getAttribute('data-i')); });
   document.querySelectorAll('[data-i-ph]').forEach(el => { el.setAttribute('placeholder', t(el.getAttribute('data-i-ph'))); });
+  fillCourseSelects();
   document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
   if(typeof syncThemeUi === 'function') syncThemeUi();
 }
@@ -1646,7 +1692,7 @@ document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', 
 --------------------------------------------------------------------- */
 auth.onAuthStateChanged(async user => {
   currentUser = user;
-  isAdmin = !!(user && ADMIN_EMAILS.includes(user.email));
+  isAdmin = !!(user && user.emailVerified && ADMIN_EMAILS.includes(user.email));   // haqiqiy tekshiruv serverda (Firestore qoidalari va Code.gs)
   renderAuthBox();
   startNotifications();
   if(!user) resumeTgLogin();
@@ -1839,7 +1885,7 @@ async function loadSections(){
     const minOrd = Math.min(...g.map(x => typeof x.order === 'number' ? x.order : 1e9));
     if(minOrd < 1e9) keep.order = minOrd;
     g.slice(1).forEach(d => { sectionAlias[d.id] = keep.id; hide.add(d.id);
-      ['nameRu','nameEn','notebookUrl'].forEach(f => { if(!keep[f] && d[f]) keep[f] = d[f]; }); });
+      ['nameRu','nameEn','notebookUrl','course'].forEach(f => { if(!keep[f] && d[f]) keep[f] = d[f]; }); });
   });
   sections = all.filter(x => !hide.has(x.id)).sort((a, b) =>
     (typeof a.order === 'number' ? a.order : 1e9) - (typeof b.order === 'number' ? b.order : 1e9));
@@ -1873,7 +1919,7 @@ async function mergeDuplicateSections(groups){
         }catch(e){ console.warn('Bildirishnomalarni ko\'chirib bo\'lmadi:', e.message); }
         // 3) asosiy bo'limga yetishmayotgan nomlar/havolani qo'shamiz va eng yuqori o'rinni saqlaymiz
         const upd = {};
-        ['nameRu','nameEn','notebookUrl'].forEach(f => { if(!keep[f] && dupe[f]){ upd[f] = dupe[f]; keep[f] = dupe[f]; } });
+        ['nameRu','nameEn','notebookUrl','course'].forEach(f => { if(!keep[f] && dupe[f]){ upd[f] = dupe[f]; keep[f] = dupe[f]; } });
         if(typeof dupe.order === 'number' && (typeof keep.order !== 'number' || dupe.order < keep.order)){ upd.order = dupe.order; keep.order = dupe.order; }
         if(Object.keys(upd).length) await db.collection('sections').doc(keep.id).update(upd);
         // 4) materiallar to'liq ko'chirilgandan keyingina takror bo'lim o'chiriladi
@@ -1978,7 +2024,7 @@ function drawHome(){
   const admin = !!isAdmin;
   $('mainWrap').innerHTML =
     heroHtml() +
-    `<div class="page-head"><h2>${escapeHtml(t('sections'))}</h2><button type="button" class="btn btn-gold" onclick="openModal('modalSection')">+ ${escapeHtml(t('addSection'))}</button></div>` +
+    `<div class="page-head"><h2>${escapeHtml(t('sections'))}</h2>${admin ? `<button type="button" class="btn btn-gold" onclick="openModal('modalSection')">+ ${escapeHtml(t('addSection'))}</button>` : ''}</div>` +
     `<div class="search-row" id="homeSearchRow">
       <span class="search-ic">${SEARCH_SVG}</span>
       <input type="text" id="homeSearchInput" class="search-input" data-i-ph="searchHomePh" placeholder="${escapeHtml(t('searchHomePh'))}" value="${escapeHtml(homeSearchQuery)}" oninput="onHomeSearch(this.value)">
@@ -2036,21 +2082,32 @@ function updateHomeSearch(){
   }
 
   // ── Bo'limlar kartochkalari ──
-  grid.innerHTML = secMatches.map(s => {
+  const cardHtml = s => {
       const nm = secName(s);
       return `
-      <div class="sec-card${(isAdmin && !q) ? ' draggable' : ''}" data-id="${escapeHtml(s.id)}" onclick="openSection('${escapeHtml(s.id)}')">
-        ${isAdmin ? `<button class="sec-edit" title="${escapeHtml(t('edit'))}" aria-label="${escapeHtml(t('edit'))}" onclick="event.stopPropagation();openEditSection('${escapeHtml(s.id)}')">${PENCIL_SVG}</button>` : ''}
-        ${isAdmin ? `<button class="sec-del" title="${escapeHtml(t('delSectionTitle'))}" aria-label="${escapeHtml(t('delSectionTitle'))}" onclick="event.stopPropagation();askDeleteSection('${escapeHtml(s.id)}')">${TRASH_SVG}</button>` : ''}
+      <div class="sec-card${(isAdmin && !q) ? ' draggable' : ''}" data-id="${escapeHtml(s.id)}" onclick="openSection('${jsId(s.id)}')">
+        ${isAdmin ? `<button class="sec-edit" title="${escapeHtml(t('edit'))}" aria-label="${escapeHtml(t('edit'))}" onclick="event.stopPropagation();openEditSection('${jsId(s.id)}')">${PENCIL_SVG}</button>` : ''}
+        ${isAdmin ? `<button class="sec-del" title="${escapeHtml(t('delSectionTitle'))}" aria-label="${escapeHtml(t('delSectionTitle'))}" onclick="event.stopPropagation();askDeleteSection('${jsId(s.id)}')">${TRASH_SVG}</button>` : ''}
         ${(() => { const g = secGlyph(s); return `<div class="sec-icon${g.length > 2 ? ' xs' : g.length > 1 ? ' sm' : ''}">${escapeHtml(g)}</div>`; })()}
         <h3>${escapeHtml(nm)}</h3>
         <div class="cnt">${escapeHtml(t('materialsCount',{n: counts[s.id]||0}))}</div>
       </div>`;
-    }).join('') + (!q ? `
+    };
+  if(q){
+    grid.innerHTML = secMatches.map(cardHtml).join('');
+  } else {
+    const groups = COURSES.map(c => ({c, list: secMatches.filter(x => courseOf(x) === c.key)}));
+    const filled = groups.filter(g => g.list.length);
+    const plain = !isAdmin && filled.length === 1 && filled[0].c.key === 'other';   // hech qaysi bo'lim kursga ajratilmagan: eski ko'rinish
+    grid.innerHTML = groups.map(g => {
+      if(!g.list.length && !isAdmin) return '';
+      return (plain ? '' : courseHeadHtml(g.c, !g.list.length)) + g.list.map(cardHtml).join('');
+    }).join('') + (isAdmin ? `
       <div class="sec-card add-card" onclick="openModal('modalSection')">
         <div class="plus">+</div>
         <div>${escapeHtml(t('addSection'))}</div>
       </div>` : '');
+  }
   // Qidiruv faol bo'lsa, surish (drag) o'chiriladi — filtrlangan ro'yxat asl tartibga mos kelmasligi mumkin
   if(!q) initSectionDrag();
 }
@@ -2296,9 +2353,9 @@ function drawBookList(){
       ? `<div class="book-desc" onclick="this.classList.toggle('open')">${escapeHtml(b.description)}</div>` : '';
     let descAct = '';
     if(!b.description){
-      descAct = `<button class="link-btn" onclick="openDescModal('${id}')">${escapeHtml(t('addDesc'))}</button>`;
+      descAct = `<button class="link-btn" onclick="openDescModal('${jsId(id)}')">${escapeHtml(t('addDesc'))}</button>`;
     } else if(canEditDesc(b)){
-      descAct = `<button class="link-btn" onclick="openDescModal('${id}')">${escapeHtml(t('editDesc'))}</button>`;
+      descAct = `<button class="link-btn" onclick="openDescModal('${jsId(id)}')">${escapeHtml(t('editDesc'))}</button>`;
     }
 
     return `
@@ -2315,8 +2372,8 @@ function drawBookList(){
         <div class="book-actions">
           ${dlHref !== '#' && dlHref ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(dlHref)}" target="_blank" rel="noopener">${escapeHtml(t('download'))}</a>` : ''}
           ${canEdit ? `
-            <button class="btn btn-outline btn-sm" onclick="editBookTitle('${id}','${escapeAttr(b.title)}')">${escapeHtml(t('edit'))}</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteBook('${id}')">${escapeHtml(t('del'))}</button>
+            <button class="btn btn-outline btn-sm" onclick="editBookTitle('${jsId(id)}','${escapeAttr(b.title)}')">${escapeHtml(t('edit'))}</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteBook('${jsId(id)}')">${escapeHtml(t('del'))}</button>
           ` : ''}
         </div>
       </div>
@@ -2445,6 +2502,7 @@ function nameToId(norm){
 let addingSection = false;
 
 async function submitNewSection(){
+  if(!isAdmin) return;   // bo'lim qo'shish faqat adminlar uchun
   if(addingSection) return;                 // tugma ikki marta bosilsa, ikkinchisi e'tiborsiz qoladi
   if(!requireAuth()) return;
   const name = $('newSectionName').value.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -2463,6 +2521,7 @@ async function submitNewSection(){
     const clash = fresh.find(s => secKeySet(s).has(newKey));
     if(clash){ toast(t('sectionExists',{name: secName(clash)}), 'err'); return; }
 
+    const newCourse = COURSE_KEYS.includes($('newSectionCourse').value) ? $('newSectionCourse').value : 'other';
     const order = fresh.reduce((m, s) => Math.max(m, typeof s.order === 'number' ? s.order : 0), -1) + 1;
     const ref = db.collection('sections').doc(nameToId(key));
     let newId = ref.id;
@@ -2477,7 +2536,7 @@ async function submitNewSection(){
       }
       newId = target.id;
       tx.set(target, {
-        name, order,
+        name, order, course: newCourse,
         createdBy: currentUser.uid, createdByName: currentUser.displayName || currentUser.email,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
@@ -2501,6 +2560,7 @@ async function submitNewSection(){
 --------------------------------------------------------------------- */
 function openAddBook(){
   if(!requireAuth()) return;
+  warmUpDrive();
   selectedType = null;
   batchItems = [];
   $('typeChoice').querySelectorAll('button').forEach(b=>b.classList.remove('active'));
@@ -2682,6 +2742,27 @@ async function fileFingerprint(file){
   return size + '-' + Array.from(digest.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Faqat shu fayl bilan bog'liq hujjatlarni so'raymiz (fp, fileName, sarlavha bo'yicha) — butun kutubxonani yuklab olish shart emas.
+// Bosh sahifadan allaqachon yuklangan ro'yxat (allBooksIndex) bo'lsa, u ham qo'shimcha manba bo'ladi.
+function bookEntry(id, b){
+  return {id, type:b.type, title:b.title || '', fp:b.fp || null, fileName:b.fileName || null, fileSize:b.fileSize || null,
+          addedBy:b.addedBy, addedByName:b.addedByName, sectionId:b.sectionId, isFile: !!b.driveFileId || ['pdf','pptx','word'].includes(b.type)};
+}
+async function findDupRemote(item){
+  try{
+    const base = String(item.file.name).replace(/\.[^/.]+$/, '');
+    const qs = [];
+    if(item.fp) qs.push(db.collection('books').where('fp','==', item.fp).limit(5).get());
+    qs.push(db.collection('books').where('fileName','==', item.file.name).limit(10).get());
+    qs.push(db.collection('books').where('title','==', base).limit(10).get());
+    const snaps = await Promise.all(qs.map(q => q.catch(() => null)));
+    const ids = new Set(), cand = [];
+    snaps.forEach(sn => { if(sn) sn.docs.forEach(d => { if(!ids.has(d.id)){ ids.add(d.id); cand.push(bookEntry(d.id, d.data())); } }); });
+    (allBooksIndex || []).forEach(b => { if(b && b.id && !ids.has(b.id)){ ids.add(b.id); cand.push(bookEntry(b.id, b)); } });
+    return findDuplicate(item, cand.filter(e => e.isFile));
+  }catch(e){ console.warn("Takrorlanish tekshiruvi o'tkazib yuborildi:", e.message); return null; }
+}
+
 async function loadBookIndex(){
   const snap = await db.collection('books').get();
   return snap.docs.map(d => {
@@ -2782,25 +2863,35 @@ function blobToBase64(blob){
   });
 }
 
-// Apps Script'ga so'rov. Faqat tarmoq xatosida qayta urinadi.
+// ---- Firebase ID tokeni: server shu token bilan kimligingizni tekshiradi (tokensiz so'rov rad etiladi) ----
+async function idTokenFor(forceRefresh){
+  const u = auth.currentUser;
+  if(!u){ const ne = new Error(t('needSignIn')); ne.noRetry = true; throw ne; }
+  return u.getIdToken(!!forceRefresh);
+}
+
+// Apps Script'ga so'rov (ID token bilan). Tarmoq xatosida qayta urinadi; token eskirgan bo'lsa, yangilab bir marta takrorlaydi.
 async function gasCall(payload, retries){
   retries = (retries === undefined) ? 2 : retries;
-  let lastErr;
+  let lastErr, refreshed = false;
   for(let i = 0; i <= retries; i++){
     try{
+      const body = JSON.stringify(Object.assign({}, payload, { idToken: await idTokenFor(refreshed) }));
       const res = await fetch(DRIVE_UPLOAD_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body
       });
       const txt = await res.text();
-      try{
-        return JSON.parse(txt);
-      }catch(e){
+      let j;
+      try{ j = JSON.parse(txt); }
+      catch(e){
         const pe = new Error(t('errUnexpected'));
         pe.noRetry = true;
         throw pe;
       }
+      if(j && j.code === 'auth' && !refreshed){ refreshed = true; i--; continue; }
+      return j;
     }catch(e){
       lastErr = e;
       if(e.noRetry) throw e;
@@ -2808,6 +2899,17 @@ async function gasCall(payload, retries){
     }
   }
   throw new Error(t('errNoServer',{msg: (lastErr && lastErr.message) ? lastErr.message : t('netErr')}));
+}
+
+// Apps Script'ni "uyg'otib" qo'yish: yuklash oynasi ochilganda chaqiriladi (birinchi so'rov sekin bo'lmasin)
+let lastWarm = 0;
+function warmUpDrive(){
+  if(!DRIVE_UPLOAD_URL || Date.now() - lastWarm < 240000) return;
+  lastWarm = Date.now();
+  try{ if(auth.currentUser) auth.currentUser.getIdToken().catch(() => {}); }catch(e){}
+  try{
+    fetch(DRIVE_UPLOAD_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action:'ping' }) }).catch(() => {});
+  }catch(e){}
 }
 
 function setProgress(job, pct, text){
@@ -2836,147 +2938,239 @@ function hideProgress(){
 }
 
 const secs = ms => (ms / 1000).toFixed(1) + ' s';
-let directBroken = false;   // shu sahifada to'g'ridan-to'g'ri usul ishlamasa, qayta urinib vaqt yo'qotmaymiz
 
-function directFail(reason){
+/* ---------------------------------------------------------------------
+   TEZ VA SILLIQ YUKLASH (brauzer -> Google Drive, to'g'ridan-to'g'ri)
+   - Apps Script faqat sessiya ochadi (init) va oxirida tasdiqlaydi (finalize).
+   - Fayl 8 MB (katta fayl — 16 MB) bo'laklar bilan Drive'ga o'zi yuboriladi.
+   - Har bir bo'lak xato bo'lsa, o'sib boruvchi pauza bilan qayta uriniladi;
+     uzilishdan keyin Drive'dan "qancha yetib bordi" deb so'raladi va
+     yuklash shu joydan davom etadi (boshidan emas).
+   - Internet o'chsa — qaytguncha kutiladi (10 daqiqagacha).
+   - Navbatdagi fayl uchun sessiya oldindan ochib qo'yiladi (kutish yo'q).
+   - Faqat Drive'ga umuman ulanib bo'lmasa, zaxira usulga (Apps Script orqali) o'tiladi.
+--------------------------------------------------------------------- */
+const DIRECT_CH = 32 * 256 * 1024;       // 8 MB (Drive talabi: 256 KB ga karrali)
+const DIRECT_CH_BIG = 64 * 256 * 1024;   // 16 MB — 64 MB dan katta fayllar uchun
+let directBrokenAt = 0;
+const directOff = () => !!directBrokenAt && Date.now() - directBrokenAt < 300000;   // xatodan keyin 5 daqiqa zaxira usul, so'ng yana urinib ko'riladi
+
+function directFail(reason, blocked){
   const e = new Error('__direct_failed__');
-  e.reason = reason;
+  e.reason = reason; e.blocked = !!blocked;
   return e;
 }
+function cancelledErr(){ return new Error('__cancelled__'); }
+function restartErr(){ return new Error('__restart__'); }
+const fmtEta = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
-// Brauzerdan Drive'ga to'g'ridan-to'g'ri PUT (bir tekis, haqiqiy foiz)
-function putChunkDirect(job, session, blob, start, end, total, onLoaded){
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    job.xhr = xhr;
-    xhr.open('PUT', session);
-    xhr.setRequestHeader('Content-Range', 'bytes ' + start + '-' + (end - 1) + '/' + total);
-    xhr.upload.onprogress = e => { if(e.lengthComputable) onLoaded(e.loaded); };
-    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
-    xhr.onerror = () => reject(directFail('brauzer so\'rovi bloklandi (CORS yoki tarmoq), status ' + xhr.status));
-    xhr.onabort = () => reject(new Error('__cancelled__'));
-    xhr.send(blob);
+function paintJob(job, force){
+  const now = Date.now();
+  if(!force && now - (job.paintAt || 0) < 150) return;   // progress hodisalari soniyasiga ko'p marta keladi — ~6 marta chizamiz
+  job.paintAt = now;
+  const total = job.total || 0, done = Math.min(total, job.done || 0);
+  const pct = total ? Math.min(100, Math.floor(done / total * 100)) : 0;
+  let txt;
+  if(job.waiting) txt = t('offlineWait');
+  else if(job.retrying) txt = t('retrying', {n: job.retrying});
+  else {
+    txt = pct + '%  —  ' + fmtMB(done) + ' / ' + fmtMB(total) + ' MB';
+    if(job.speed > 0){
+      txt += '  ·  ' + (job.speed / 1048576).toFixed(1) + ' MB/s';
+      const left = (total - done) / job.speed;
+      if(left > 5) txt += '  ·  ~' + fmtEta(left);
+    }
+  }
+  setProgress(job, pct, txt);
+}
+function tickSpeed(job){   // yumshatilgan tezlik (MB/s va qolgan vaqt uchun)
+  const now = Date.now();
+  if(!job.lt){ job.lt = now; job.ld = job.done; return; }
+  const dt = (now - job.lt) / 1000;
+  if(dt >= 0.6 && job.done >= job.ld){
+    const v = (job.done - job.ld) / dt;
+    job.speed = job.speed ? job.speed * 0.7 + v * 0.3 : v;
+    job.lt = now; job.ld = job.done;
+  }
+}
+function whenOnline(job){   // internet qaytguncha kutish (10 daqiqagacha)
+  return new Promise(res => {
+    if(navigator.onLine !== false){ res(); return; }
+    job.waiting = true; paintJob(job, true);
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if(navigator.onLine !== false || job.cancelled || Date.now() - t0 > 600000){ clearInterval(iv); job.waiting = false; res(); }
+    }, 1000);
   });
 }
 
-async function uploadDirect(file, session, job){
-  const total = file.size;
-  let start = 0;
-  while(start < total){
-    if(job.cancelled) throw new Error('__cancelled__');
-    const end = Math.min(start + DIRECT_CHUNK, total);
-    const base = start;
-    const res = await putChunkDirect(job, session, file.slice(start, end), start, end, total, loaded => {
-      const done = base + loaded;
-      const pct = Math.min(100, Math.floor(done / total * 100));
-      setProgress(job, pct, pct + '%  —  ' + fmtMB(done) + ' / ' + fmtMB(total) + ' MB');
-    });
-    start = end;
-    if(res.status === 200 || res.status === 201){
-      let meta;
-      try{ meta = JSON.parse(res.text); }catch(e){ throw directFail("Kutubxona javobi o'qilmadi"); }
-      if(!meta || !meta.id) throw directFail("Kutubxona javobida fayl ID yo'q");
-      return meta.id;
-    }
-    if(res.status !== 308) throw directFail('Kutubxona javobi ' + res.status + ': ' + String(res.text).slice(0, 150));
-  }
-  throw directFail('Kutubxona yuklashni tasdiqlamadi');
+function xhrPut(job, session, body, range, onLoaded){
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    job.xhr = x;
+    x.open('PUT', session);
+    x.setRequestHeader('Content-Range', range);
+    x.timeout = 600000;   // bitta bo'lak uchun 10 daqiqa: sekin internetda ham yetadi
+    if(onLoaded) x.upload.onprogress = e => { if(e.lengthComputable) onLoaded(e.loaded); };
+    x.onload = () => {
+      job.xhr = null;
+      let rg = null; try{ rg = x.getResponseHeader('Range'); }catch(e){}
+      resolve({ status: x.status, text: x.responseText, range: rg });
+    };
+    x.onerror = () => { job.xhr = null; reject(directFail('tarmoq xatosi yoki brauzer so\'rovi bloklandi', true)); };
+    x.ontimeout = () => { job.xhr = null; reject(directFail('vaqt tugadi')); };
+    x.onabort = () => { job.xhr = null; reject(cancelledErr()); };
+    x.send(body);
+  });
+}
+function driveFileIdOf(text){
+  let meta; try{ meta = JSON.parse(text); }catch(e){ throw directFail("Kutubxona javobi o'qilmadi"); }
+  if(!meta || !meta.id) throw directFail("Kutubxona javobida fayl ID yo'q");
+  return meta.id;
+}
+function rangeEnd(rg){ const m = /bytes=0-(\d+)/.exec(rg || ''); return m ? +m[1] + 1 : null; }
+
+// Drive'dan so'raymiz: fayl qancha qismi yetib borgan?
+function sessionStatus(job, session, total){
+  return xhrPut(job, session, null, 'bytes */' + total).then(r => {
+    if(r.status === 200 || r.status === 201) return { done: true, id: driveFileIdOf(r.text) };
+    if(r.status === 308){ const p = rangeEnd(r.range); return (p === null) ? {} : { pos: p }; }
+    if(r.status === 404 || r.status === 410) throw restartErr();
+    throw directFail('status ' + r.status);
+  });
 }
 
-async function uploadFileToDrive(file, job){
-  const mime = file.type || 'application/octet-stream';
+// Bitta bo'lak: xato bo'lsa qayta uriniladi. { id } (hammasi yetib bordi) yoki { pos } (keyingi joy) qaytaradi.
+function sendChunk(job, session, pos0, total, chunk){
+  let pos = pos0, fails = 0;
+  const go = () => {
+    if(job.cancelled) return Promise.reject(cancelledErr());
+    const end = Math.min(pos + chunk, total), base = pos;
+    return whenOnline(job).then(() => {
+      job.retrying = 0;
+      return xhrPut(job, session, job.file.slice(pos, end), 'bytes ' + pos + '-' + (end - 1) + '/' + total, loaded => {
+        job.done = Math.min(total, base + loaded); tickSpeed(job); paintJob(job);
+      });
+    }).then(res => {
+      if(res.status === 200 || res.status === 201) return { id: driveFileIdOf(res.text) };
+      if(res.status === 308){ const p = rangeEnd(res.range); return { pos: p === null ? end : p }; }
+      if(res.status === 404 || res.status === 410) throw restartErr();
+      throw directFail('Drive javobi ' + res.status + ': ' + String(res.text).slice(0, 120));
+    }).then(null, e => {
+      if(job.cancelled) throw cancelledErr();
+      if(!e || e.message === '__cancelled__' || e.message === '__restart__' || e.message !== '__direct_failed__') throw e;
+      fails++;
+      if(fails > 6 || (pos0 === 0 && e.blocked && fails >= 2)) throw e;   // birinchi bo'lak ham o'tmasa — brauzer Drive'ga umuman yeta olmaydi
+      job.retrying = fails; paintJob(job, true);
+      return sleep(Math.min(30000, 1000 * Math.pow(2, fails - 1))).then(() => whenOnline(job)).then(() =>
+        sessionStatus(job, session, total).then(st => {
+          if(st.done) return { id: st.id };
+          if(typeof st.pos === 'number') pos = st.pos;
+          return go();
+        }, e2 => {
+          if(e2 && (e2.message === '__cancelled__' || e2.message === '__restart__')) throw e2;
+          return go();
+        }));
+    });
+  };
+  return go();
+}
+
+async function uploadDirect(file, session, job){
+  const total = file.size, chunk = total > 64 * 1048576 ? DIRECT_CH_BIG : DIRECT_CH;
+  let pos = 0;
+  while(true){
+    if(job.cancelled) throw cancelledErr();
+    const r = await sendChunk(job, session, pos, total, chunk);
+    if(r.id) return r.id;
+    job.done = r.pos; tickSpeed(job); paintJob(job);
+    if(r.pos >= total) throw directFail('Kutubxona yuklashni tasdiqlamadi');
+    pos = r.pos;
+  }
+}
+
+// Sessiyani oldindan ochish (navbatdagi fayl uchun ham chaqiriladi). Hech qachon reject qilmaydi.
+function startInit(file){
+  return gasCall({ action:'init', fileName:file.name, size:file.size, origin: directOff() ? undefined : location.origin })
+    .catch(e => ({ success:false, error: e.message }));
+}
+
+async function uploadFileToDrive(file, job, pre, restarts){
+  restarts = restarts || 0;
   const total = file.size;
   if(!total) throw new Error(t('errEmpty'));
+  job.file = file; job.total = total; job.done = 0; job.speed = 0; job.lt = 0; job.retrying = 0; job.waiting = false; job.paintAt = 0;
 
   const t0 = performance.now();
-  const timings = {};
   let reason = '';
   const finish = (r, method) => {
     r._report = t('repMethod') + ': ' + method + (reason ? ' | ' + t('repReason') + ': ' + reason : '') + ' | ' + t('repTotal') + ' ' + secs(performance.now() - t0);
-    console.info('[Yuklash]', r._report, timings);
+    console.info('[Yuklash]', r._report);
     return r;
   };
-  const time = async (name, fn) => {
-    const t1 = performance.now();
-    try{ return await fn(); } finally { timings[name] = secs(performance.now() - t1); }
-  };
-
-  // Kichik fayl + to'g'ridan-to'g'ri usul avval ishlamagan: bitta so'rov, ortiqcha kutishsiz
-  if(directBroken && total <= SINGLE_CALL_MAX){
-    setProgress(job, null, t('sending'));
-    reason = t('rDirectBefore');
-    const base64 = await blobToBase64(file);
-    const r = await time('upload', () => gasCall({ action:'upload', fileName:file.name, mimeType:mime, base64 }));
-    if(!r || !r.success) throw new Error((r && r.error) || t('driveErr'));
-    return finish(r, t('mGasSingle'));
-  }
 
   setProgress(job, 0, t('connecting'));
-  let init = await time('init', () => gasCall({ action:'init', fileName:file.name, mimeType:mime, size:total, origin: directBroken ? undefined : location.origin }));
+  const init = await (pre || startInit(file));
+  if(!init || !init.success || !init.session) throw new Error((init && init.error) || t('sessionFail'));
 
-  // ---- 1) Asosiy usul: brauzer -> Drive (to'g'ridan-to'g'ri) ----
-  if(init && init.success && init.session && init.direct){
+  // ---- 1) Asosiy usul: brauzer -> Drive (to'g'ridan-to'g'ri, bo'laklab, uzilsa davom ettirib) ----
+  let usedDirect = false;   // ochilgan sessiyaga Drive'ga to'g'ridan-to'g'ri yuborishga urinildimi (shunda u "ifloslangan", zaxira uchun yangisi kerak)
+  if(init.direct && !directOff()){
     try{
-      const fileId = await time('yuborish', () => uploadDirect(file, init.session, job));
+      const fileId = await uploadDirect(file, init.session, job);
+      job.done = total; paintJob(job, true);
       setProgress(job, 100, t('finalizing'));
-      const fin = await time('finalize', () => gasCall({ action:'finalize', fileId }));
+      const fin = await gasCall({ action:'finalize', fileId }, 3);
       if(!fin || !fin.success) throw new Error((fin && fin.error) || t('finalizeErr'));
       return finish(fin, t('mDirect'));
     }catch(e){
-      if(e.message !== '__direct_failed__') throw e;   // bekor qilish yoki boshqa xato
+      if(e.message === '__restart__'){                                                                           // Drive sessiyani yopgan: yangisi bilan boshidan
+        if(restarts < 1) return uploadFileToDrive(file, job, null, restarts + 1);
+        throw new Error(t('notFinished'));
+      }
+      if(e.message !== '__direct_failed__') throw e;                                                             // bekor qilish yoki server xatosi
+      usedDirect = true;
       reason = e.reason || t('unknown').toLowerCase();
-      directBroken = true;
-      console.warn('To\'g\'ridan-to\'g\'ri yuklash ishlamadi:', reason);
-      setProgress(job, 0, t('switching'));
-      init = await time('init2', () => gasCall({ action:'init', fileName:file.name, mimeType:mime, size:total }));
+      if(e.blocked) directBrokenAt = Date.now();
+      console.warn("To'g'ridan-to'g'ri yuklash ishlamadi:", reason);
     }
-  } else if(init && init.success && !directBroken){
-    directBroken = true;
-    reason = (init.direct === undefined)
-      ? t('rOldGs')
-      : (init.directNote || t('rDriveDenied'));
+  } else if(!init.direct){
+    directBrokenAt = Date.now();
+    reason = init.directNote || t('rDriveDenied');
   }
 
   // ---- 2) Zaxira: Apps Script orqali bo'laklab (foiz bilan) ----
-  if(init && init.success && init.session){
-    let start = 0;
-    while(start < total){
-      if(job.cancelled) throw new Error('__cancelled__');
-      const end = Math.min(start + CHUNK_SIZE, total);
-      const base64 = await blobToBase64(file.slice(start, end));
-      const r = await time('chunk' + (start / CHUNK_SIZE), () => gasCall({ action:'chunk', session:init.session, mimeType:mime, start, total, base64 }));
-      if(!r || !r.success) throw new Error((r && r.error) || t('chunkErr'));
-      start = end;
-      const pct = Math.floor(start / total * 100);
-      setProgress(job, pct, pct + '%  —  ' + fmtMB(start) + ' / ' + fmtMB(total) + ' MB');
-      if(r.done) return finish(r, t('mGasChunks'));
-    }
-    throw new Error(t('notFinished'));
+  setProgress(job, 0, t('switching'));
+  job.done = 0; job.speed = 0; job.lt = 0; job.retrying = 0;
+  const init2 = usedDirect ? await gasCall({ action:'init', fileName:file.name, size:total }) : init;   // to'g'ridan-to'g'ri urinilmagan bo'lsa, tayyor sessiyani qayta ishlatamiz (bitta so'rov tejaladi)
+  if(!init2 || !init2.success || !init2.session) throw new Error((init2 && init2.error) || t('sessionFail'));
+  let start = 0;
+  while(start < total){
+    if(job.cancelled) throw cancelledErr();
+    const end = Math.min(start + CHUNK_SIZE, total);
+    const base64 = await blobToBase64(file.slice(start, end));
+    const r = await gasCall({ action:'chunk', session:init2.session, start, total, base64 }, 3);
+    if(!r || !r.success) throw new Error((r && r.error) || t('chunkErr'));
+    start = end; job.done = start; tickSpeed(job); paintJob(job, true);
+    if(r.done) return finish(r, t('mGasChunks'));
   }
-
-  // ---- 3) Zaxira: butun fayl bitta so'rovda (foizsiz) ----
-  console.warn('Sessiya ochilmadi, oddiy usulga o\'tildi:', init && init.error);
-  if(total > FALLBACK_MAX_BYTES){
-    throw new Error(t('sessionFail') + (init && init.error ? ': ' + init.error : '') + '. ' + t('bigFile',{mb:fmtMB(total)}));
-  }
-  if(job.cancelled) throw new Error('__cancelled__');
-  setProgress(job, null, t('sendingNoPct'));
-  reason = t('rNoSession',{err:(init && init.error) || ''});
-  const base64 = await blobToBase64(file);
-  const r = await time('upload', () => gasCall({ action:'upload', fileName:file.name, mimeType:mime, base64 }));
-  if(!r || !r.success) throw new Error((r && r.error) || t('driveErr'));
-  return finish(r, t('mGasSingle'));
+  throw new Error(t('notFinished'));
 }
 
-// O'chirish: natijasini kutish shart emas
-function deleteFromDrive(fileId){
-  if(!fileId) return;
-  fetch(DRIVE_UPLOAD_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action:'delete', fileId })
-  }).catch(e => console.warn('Drive\'dan o\'chirishda xatolik:', e.message));
+// O'chirish (server faqat fayl egasi yoki adminga ruxsat beradi)
+async function driveDelete(fileId){
+  if(!fileId || !auth.currentUser) return false;
+  try{
+    const r = await gasCall({ action:'delete', fileId }, 1);
+    if(r && !r.success) console.warn("Drive'dan o'chirish rad etildi:", r.error);
+    return !!(r && r.success);
+  }catch(e){
+    console.warn("Drive'dan o'chirishda xatolik:", e.message);
+    return false;
+  }
 }
+// Natijasini kutish shart emas
+function deleteFromDrive(fileId){ driveDelete(fileId); }
 
 function warnUnload(e){ e.preventDefault(); e.returnValue = ''; }
 
@@ -3079,8 +3273,6 @@ async function submitNewBookInner(){
   try{
     // ---- 1) Saytda avvaldan borligini tekshirish (xato bo'lsa, tekshiruvsiz davom etadi) ----
     setProgress(job, null, t('checkingDup'));
-    let index = null;
-    try{ index = await loadBookIndex(); }catch(e){ console.warn('Takrorlanish tekshiruvi o\'tkazib yuborildi:', e.message); }
     const seen = new Set();
     for(const it of todo){
       if(job.cancelled) break;
@@ -3088,8 +3280,8 @@ async function submitNewBookInner(){
       if(!it.force){
         let dup = null;
         if(it.fp && seen.has(it.fp)) dup = {kind:'same'};
-        else if(index){
-          const e = findDuplicate(it, index);
+        else {
+          const e = await findDupRemote(it);
           if(e) dup = {kind: (currentUser && e.addedBy === currentUser.uid) ? 'mine' : 'other', where: sectionLabel(e.sectionId), who: e.addedByName || t('unknown')};
         }
         if(dup){ it.status = 'dup'; it.dup = dup; dupCount++; }
@@ -3107,12 +3299,15 @@ async function submitNewBookInner(){
       it.status = 'uploading'; it.pct = 0; it.err = '';
       job.prefix = toUpload.length > 1 ? (i + 1) + '/' + toUpload.length + ' · ' + it.file.name : '';
       job.onPct = pct => { it.pct = pct; updateFileRow(it); };
+      if(!it._init) it._init = startInit(it.file);                                    // bu fayl uchun sessiya (agar oldindan ochilmagan bo'lsa)
+      const nxt = toUpload[i + 1];
+      if(nxt && !nxt._init) nxt._init = startInit(nxt.file);                          // keyingisiniki — hozirdan, shunda kutish bo'lmaydi
       updateFileRow(it);
       try{
-        const title = (singleMode && singleTitle) ? singleTitle : it.file.name.replace(/\.[^/.]+$/, '');
+        const title = ((singleMode && singleTitle) ? singleTitle : it.file.name.replace(/\.[^/.]+$/, '')).trim().slice(0, 200);
         if(hasBannedWords(title)) throw new Error(t('titleRejected'));
 
-        const driveResult = await uploadFileToDrive(it.file, job);
+        const driveResult = await uploadFileToDrive(it.file, job, it._init);
         if(job.cancelled){
           // Foydalanuvchi oxirgi lahzada bekor qilgan — Drive'dagi faylni ham olib tashlaymiz
           deleteFromDrive(driveResult.fileId);
@@ -3393,13 +3588,13 @@ function notifItemHtml(n){
   // Tasdiqlash / o'chirish tugmalari FAQAT oddiy foydalanuvchi yuklagan va hali ko'rilmagan yozuvlarda.
   // Admin yuklagan yozuvlarda (byAdmin) — faqat "Kitobga o'tish".
   const acts = [];
-  if(!gone) acts.push(`<button type="button" class="btn btn-outline btn-sm" onclick="notifGo('${n.id}')">${escapeHtml(t('nfGo'))}</button>`);
+  if(!gone) acts.push(`<button type="button" class="btn btn-outline btn-sm" onclick="notifGo('${jsId(n.id)}')">${escapeHtml(t('nfGo'))}</button>`);
   if(pending){
-    acts.push(`<button type="button" class="btn btn-ok btn-sm" onclick="notifOpenModal('${n.id}','approve')">${escapeHtml(t('nfApprove'))}</button>`);
-    acts.push(`<button type="button" class="btn btn-danger btn-sm" onclick="notifOpenModal('${n.id}','delete')">${escapeHtml(t('nfDelete'))}</button>`);
+    acts.push(`<button type="button" class="btn btn-ok btn-sm" onclick="notifOpenModal('${jsId(n.id)}','approve')">${escapeHtml(t('nfApprove'))}</button>`);
+    acts.push(`<button type="button" class="btn btn-danger btn-sm" onclick="notifOpenModal('${jsId(n.id)}','delete')">${escapeHtml(t('nfDelete'))}</button>`);
   }
-  if(!n.byAdmin) acts.push(`<button type="button" class="btn btn-outline btn-sm" onclick="notifOpenModal('${n.id}','note')">${escapeHtml(t('nfMsg'))}</button>`);
-  else acts.push(`<button type="button" class="btn btn-ghost btn-sm" onclick="notifHide('${n.id}')">${escapeHtml(t('nfHide'))}</button>`);
+  if(!n.byAdmin) acts.push(`<button type="button" class="btn btn-outline btn-sm" onclick="notifOpenModal('${jsId(n.id)}','note')">${escapeHtml(t('nfMsg'))}</button>`);
+  else acts.push(`<button type="button" class="btn btn-ghost btn-sm" onclick="notifHide('${jsId(n.id)}')">${escapeHtml(t('nfHide'))}</button>`);
 
   return `<div class="nf${fresh ? ' unread' : ''}">
     <div class="nf-title">${icon} ${escapeHtml(n.bookTitle || '')}${tag}</div>
@@ -3808,8 +4003,9 @@ function activateDrag(){
   document.documentElement.style.scrollBehavior = 'auto';
 
   d.byId = {};
-  grid.querySelectorAll('.sec-card[data-id]').forEach(c => { d.byId[c.dataset.id] = c; });
-  d.order = Array.from(grid.querySelectorAll('.sec-card[data-id]')).map(c => c.dataset.id);
+  grid.querySelectorAll('.sec-card[data-id], .course-head[data-id]').forEach(c => { d.byId[c.dataset.id] = c; });
+  d.order = Array.from(grid.querySelectorAll('.sec-card[data-id], .course-head[data-id]')).map(c => c.dataset.id);   // kurs sarlavhalari ham ro'yxatda: kartochka sarlavha ostiga tushsa, o'sha kursga o'tadi
+  d.origOrder = d.order.slice();
   const add = grid.querySelector('.add-card');
   if(add) add.style.order = 9999;     // "+ Bo'lim qo'shish" doim oxirida qolsin
   applyOrder(false);
@@ -3860,6 +4056,22 @@ function reorderByPointer(){
     if(px >= r.l && px <= r.r && py >= r.t && py <= r.b){ hit = id; break; }
   }
   if(!hit){ drag.lastHit = null; return; }
+  if(hit.indexOf('h:') === 0){
+    // Kurs sarlavhasi ustida: yuqori yarmi — oldingi kursning oxiriga, pastki yarmi — shu kursning boshiga
+    const r = drag.rects[hit];
+    const upper = py < (r.t + r.b) / 2;
+    const key = hit + (upper ? 'u' : 'l');
+    if(key === drag.lastHit) return;
+    drag.lastHit = key;
+    const arr = drag.order.filter(x => x !== drag.id);
+    let at = arr.indexOf(hit) + (upper ? 0 : 1);
+    if(at === 0) at = 1;   // birinchi sarlavhadan tepaga chiqib bo'lmaydi
+    arr.splice(at, 0, drag.id);
+    if(arr.join() === drag.order.join()) return;
+    drag.order = arr;
+    applyOrder(true);
+    return;
+  }
   if(hit === drag.lastHit) return;   // joy almashgandan keyin qayta-qayta tebranib ketmasligi uchun
   const from = drag.order.indexOf(drag.id), to = drag.order.indexOf(hit);
   drag.order.splice(from, 1);
@@ -3891,9 +4103,8 @@ function finishDrag(commit){
   suppressClickUntil = Date.now() + 600;
   try{ if(TGWA) TGWA.enableVerticalSwipes(); }catch(e){}
 
-  const original = sections.map(s => s.id);
-  const finalOrder = commit ? d.order.slice() : original;
-  if(!commit){ d.order = original.slice(); applyOrder(false); }
+  const finalCombined = commit ? d.order.slice() : d.origOrder.slice();
+  if(!commit){ d.order = finalCombined.slice(); applyOrder(false); }
 
   // Nusxa yangi joyiga "qo'nadi"
   const r = d.card.getBoundingClientRect();
@@ -3905,10 +4116,21 @@ function finishDrag(commit){
     document.body.classList.remove('dragging');
     document.documentElement.style.scrollBehavior = '';
     drag = null;
-    const changed = finalOrder.join() !== original.join();
-    if(changed){
+    let changed = false;
+    if(commit){
       const byId = new Map(sections.map(s => [s.id, s]));
-      sections = finalOrder.map(id => byId.get(id)).filter(Boolean);
+      let cur = COURSES[0].key;
+      const next = [];
+      finalCombined.forEach(id => {
+        if(id.indexOf('h:') === 0){ cur = id.slice(2); return; }
+        const sc = byId.get(id);
+        if(!sc) return;
+        if(sc._pc === undefined) sc._pc = courseOf(sc);          // bazadagi (saqlangan) kurs
+        if(courseOf(sc) !== cur){ sc.course = cur; changed = true; }
+        next.push(sc);
+      });
+      if(next.map(x => x.id).join() !== sections.map(x => x.id).join()) changed = true;
+      if(next.length === sections.length) sections = next;
     }
     drawHome();
     if(changed) saveSectionOrder();
@@ -3922,11 +4144,12 @@ function saveSectionOrder(){
       const batch = db.batch();
       let n = 0;
       sections.forEach((s, idx) => {
-        if(s.order !== idx){ batch.update(db.collection('sections').doc(s.id), {order: idx}); n++; }
+        const crs = courseOf(s), pc = (s._pc === undefined) ? crs : s._pc;
+        if(s.order !== idx || pc !== crs){ batch.update(db.collection('sections').doc(s.id), {order: idx, course: crs}); n++; }
       });
       if(!n) return;
       await batch.commit();
-      sections.forEach((s, idx) => { s.order = idx; });
+      sections.forEach((s, idx) => { s.order = idx; s._pc = courseOf(s); });
       toast(t('orderSaved'), 'ok');
     }catch(e){
       toast(t('orderErr',{msg:e.message}), 'err');
@@ -3994,15 +4217,7 @@ async function confirmDeleteSection(){
 
 // Drive fayllarini birma-bir o'chiradi (Apps Script'ni birdaniga ko'p so'rov bilan bosib qo'ymaslik uchun)
 async function purgeDriveFiles(ids){
-  for(const fileId of ids){
-    try{
-      await fetch(DRIVE_UPLOAD_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action:'delete', fileId })
-      });
-    }catch(e){ console.warn('Drive\'dan o\'chirishda xatolik:', e.message); }
-  }
+  for(const fileId of ids){ await driveDelete(fileId); }
 }
 
 /* ---- AI dan so'rash (NotebookLM) ----
@@ -4035,6 +4250,7 @@ function openEditSection(id){
   $('editSecRu').value = sec.nameRu || tr.ru || '';   // hozirgi tarjima oldindan to'ldiriladi — nom o'zgarganda yo'qolib ketmasin
   $('editSecEn').value = sec.nameEn || tr.en || '';
   $('editSecNb').value = sec.notebookUrl || '';
+  $('editSecCourse').value = courseOf(sec);
   $('editSecBtn').disabled = false;
   $('autoTrBtn').disabled = false;
   $('autoTrBtn').textContent = t('autoTrBtn');
@@ -4047,6 +4263,7 @@ async function saveEditSection(){
   const uz = clean($('editSecUz').value), ru = clean($('editSecRu').value), en = clean($('editSecEn').value);
   if(!uz){ toast(t('enterSectionName'),'err'); return; }
   const nbUrl = String($('editSecNb').value || '').trim();
+  const crs = COURSE_KEYS.includes($('editSecCourse').value) ? $('editSecCourse').value : 'other';
   if(nbUrl && !isAllowedUrl(nbUrl, ['notebooklm.google.com','notebook.google.com'])){ toast(t('secNbBad'),'err'); return; }
   const id = editSecId;
   const sec = sections.find(s => s.id === id);
@@ -4067,8 +4284,10 @@ async function saveEditSection(){
       name: uz,
       nameRu: ru || F.delete(),
       nameEn: en || F.delete(),
-      notebookUrl: nbUrl || F.delete()
+      notebookUrl: nbUrl || F.delete(),
+      course: crs
     });
+    sec.course = crs; sec._pc = crs;
     sec.name = uz;
     if(ru) sec.nameRu = ru; else delete sec.nameRu;
     if(en) sec.nameEn = en; else delete sec.nameEn;
@@ -4203,6 +4422,8 @@ function escapeHtml(s){
   return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 // onclick="..." ichida xavfsiz uzatish uchun (apostrof ham kodlanadi)
+// onclick="...('ID')" ichidagi identifikatorlar uchun: faqat harf, raqam, _ va - qoladi (qo'shtirnoqdan chiqib ketish mumkin emas)
+function jsId(s){ return String(s == null ? '' : s).replace(/[^A-Za-z0-9_-]/g, ''); }
 function escapeAttr(s){ return encodeURIComponent(String(s||'')).replace(/'/g, '%27'); }
 function decodeAttr(s){ return decodeURIComponent(s); }
 // Faqat http/https havolalarga ruxsat (javascript: kabilarni bloklaydi)
