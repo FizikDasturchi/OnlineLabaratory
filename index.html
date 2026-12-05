@@ -138,6 +138,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;white-space:
 
 /* ── SECTIONS GRID ──────────────────────────────────────────────── */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.up-dock{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:9999;width:min(420px,calc(100vw - 24px));display:none;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:10px 12px}
+.ud-main{flex:1;min-width:0;cursor:pointer}
+.ud-txt{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+.ud-bar{height:6px;border-radius:6px;background:var(--border);overflow:hidden}
+#udFill{height:100%;width:0;background:var(--accent);transition:width .15s}
+.ud-x{border:0;background:transparent;color:var(--sub);font-size:16px;cursor:pointer;padding:4px 8px}
 .course-head{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;margin:14px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--border);font-size:17px;font-weight:800;color:var(--text)}
 .course-head:first-child{margin-top:0}
 .course-head small{font-size:12px;font-weight:500;color:var(--sub)}
@@ -1217,6 +1223,7 @@ uz:{
   sending:"Yuborilmoqda…", connecting:"Kutubxona bilan ulanmoqda…", finalizing:"100%  —  Kutubxonada yakunlanmoqda…",
   finalizeErr:"Yakunlaşda xatolik", switching:"Muqobil usulga ötilmoqda…", chunkErr:"Bölakni yuborişda xatolik",
   courseLbl:"Kurs", courseK1:"1-kurs", courseK2:"2-kurs", courseK3:"3-kurs", courseK4:"4-kurs", courseMag:"Magistratura", courseOther:"Boşqa fanlar", courseEmptyHint:"Bu yerga bölimlarni surib qöying",
+  upBg:"Yuklaş fonda davom etadi — pastdagi çubaqdan körişingiz mümkin", upBgTitle:"Yuklaş",
   retrying:"Aloqa beqaror — qayta uriniş ({n})…", offlineWait:"Internet yöq — qaytguncha kutilmoqda…",
   notFinished:"Yuklaş yakunlanmadi — Kutubxona tasdiq bermadi. Qayta urinib köring.",
   sessionFail:"Yuklaş sessiyasi oçilmadi",
@@ -1324,6 +1331,7 @@ ru:{
   sending:"Отправка…", connecting:"Подключение к библиотеке…", finalizing:"100%  —  Завершение в библиотеке…",
   finalizeErr:"Ошибка при завершении", switching:"Переключение на запасной способ…", chunkErr:"Ошибка при отправке части файла",
   courseLbl:"Курс", courseK1:"1 курс", courseK2:"2 курс", courseK3:"3 курс", courseK4:"4 курс", courseMag:"Магистратура", courseOther:"Другие предметы", courseEmptyHint:"Перетащите сюда разделы",
+  upBg:"Загрузка продолжается в фоне — прогресс виден внизу", upBgTitle:"Загрузка",
   retrying:"Нестабильное соединение — повторная попытка ({n})…", offlineWait:"Нет интернета — ждём восстановления…",
   notFinished:"Загрузка не завершена — библиотека не подтвердила. Попробуйте ещё раз.",
   sessionFail:"Не удалось открыть сеанс загрузки",
@@ -1431,6 +1439,7 @@ en:{
   sending:"Sending…", connecting:"Connecting to the library…", finalizing:"100%  —  Finalizing in the library…",
   finalizeErr:"Error while finalizing", switching:"Switching to the fallback method…", chunkErr:"Error sending a file chunk",
   courseLbl:"Year", courseK1:"Year 1", courseK2:"Year 2", courseK3:"Year 3", courseK4:"Year 4", courseMag:"Master's", courseOther:"Other subjects", courseEmptyHint:"Drag sections here",
+  upBg:"Upload continues in the background — see progress at the bottom", upBgTitle:"Upload",
   retrying:"Unstable connection — retrying ({n})…", offlineWait:"You are offline — waiting for the connection…",
   notFinished:"The upload didn't finish — the library didn't confirm it. Please try again.",
   sessionFail:"Couldn't open an upload session",
@@ -2560,6 +2569,7 @@ async function submitNewSection(){
 --------------------------------------------------------------------- */
 function openAddBook(){
   if(!requireAuth()) return;
+  if(currentJob && !currentJob.done && !currentJob.cancelled){ reopenUploadDialog(); return; }   // yuklash ketayapti: joriy jarayonni ko'rsatamiz
   warmUpDrive();
   selectedType = null;
   batchItems = [];
@@ -2586,10 +2596,11 @@ function openAddBook(){
 }
 
 function cancelBookModal(){
-  if(currentJob && !currentJob.done){
-    if(!confirm(t('stopUpload'))) return;
-    currentJob.cancelled = true;
-    try{ if(currentJob.xhr) currentJob.xhr.abort(); }catch(e){}
+  if(currentJob && !currentJob.done && !currentJob.cancelled){
+    closeModal('modalBook');                 // yuklash FONDA davom etadi (bekor qilish — pastdagi panelning ✕ tugmasi)
+    toast(t('upBg'), 'ok', 4500);
+    updateUpDock(null, $('uploadStatus').textContent);
+    return;
   }
   closeModal('modalBook');
 }
@@ -2809,6 +2820,7 @@ function reopenUploadWith(items, force){
 // Yuklashdan keyin: kerakli bo'limdagi ro'yxatni yangilaymiz
 function refreshAfterBatch(types){
   if(!types || !types.length) return;
+  if(uploadSectionId && currentSectionId !== uploadSectionId) return;   // fonda yuklash tugadi, foydalanuvchi boshqa bo'limda
   if(types.includes(currentTab)) renderBookList(); else switchTab(types[0]);
 }
 function finishAddMany(types, n){
@@ -2925,6 +2937,38 @@ function setProgress(job, pct, text){
     fill.style.width = pct + '%';
   }
   st.textContent = (job && job.prefix ? job.prefix + '  —  ' : '') + (text || '');
+  updateUpDock(pct, st.textContent);
+}
+
+/* ---- Fonda yuklash: oyna yopilsa ham yuklash davom etadi, pastda kichik progress paneli ko'rinadi ---- */
+let uploadSectionId = null;
+function upDockEl(){
+  let d = $('upDock');
+  if(!d){
+    d = document.createElement('div');
+    d.id = 'upDock'; d.className = 'up-dock';
+    d.innerHTML = '<div class="ud-main" onclick="reopenUploadDialog()"><div class="ud-txt" id="udTxt"></div><div class="ud-bar"><div id="udFill"></div></div></div>' +
+                  '<button type="button" class="ud-x" onclick="cancelUploadFromDock()" aria-label="Bekor qilish">✕</button>';
+    document.body.appendChild(d);
+  }
+  return d;
+}
+function updateUpDock(pct, text){
+  const modalOpen = $('modalBook').classList.contains('show');
+  const active = currentJob && !currentJob.done && !currentJob.cancelled;
+  if(!active || modalOpen){ const d0 = $('upDock'); if(d0) d0.style.display = 'none'; return; }
+  const d = upDockEl();
+  d.style.display = 'flex';
+  $('udTxt').textContent = text || '';
+  $('udFill').style.width = (pct === null || pct === undefined ? 100 : pct) + '%';
+}
+function reopenUploadDialog(){ openModal('modalBook'); const d = $('upDock'); if(d) d.style.display = 'none'; }
+function cancelUploadFromDock(){
+  if(!currentJob || currentJob.done) return;
+  if(!confirm(t('stopUpload'))) return;
+  currentJob.cancelled = true;
+  try{ if(currentJob.xhr) currentJob.xhr.abort(); }catch(e){}
+  const d = $('upDock'); if(d) d.style.display = 'none';
 }
 
 function hideProgress(){
@@ -2935,6 +2979,7 @@ function hideProgress(){
   const st = $('uploadStatus');
   st.style.display = 'none';
   st.textContent = '';
+  const dk = $('upDock'); if(dk) dk.style.display = 'none';
 }
 
 const secs = ms => (ms / 1000).toFixed(1) + ' s';
@@ -3263,6 +3308,7 @@ async function submitNewBookInner(){
 
   const job = { cancelled:false, done:false, prefix:'', onPct:null };
   currentJob = job;
+  uploadSectionId = base.sectionId;
   window.addEventListener('beforeunload', warnUnload);
   try{ if(TGWA) TGWA.enableClosingConfirmation(); }catch(e){}   // Telegram: yuklash vaqtida tasodifan yopib yubormaslik
   renderFileList();   // yuklash vaqtida "olib tashlash" tugmalari yashiriladi
@@ -3337,6 +3383,7 @@ async function submitNewBookInner(){
   }finally{
     job.done = true;
     job.onPct = null;
+    if(uploadSectionId !== currentSectionId) bookCache = null;   // foydalanuvchi boshqa bo'limda: eski ro'yxat keshi qolmasin
     hideProgress();
     window.removeEventListener('beforeunload', warnUnload);
     try{ if(TGWA) TGWA.disableClosingConfirmation(); }catch(e){}
@@ -3375,6 +3422,7 @@ async function submitNewBookInner(){
 function finishAddBook(type, note){
   closeModal('modalBook');
   toast(t('added') + (note ? ' — ' + note : ''), 'ok', note ? 15000 : undefined);
+  if(uploadSectionId && currentSectionId !== uploadSectionId) return;
   if(currentTab !== type) switchTab(type);
   else renderBookList();
 }
