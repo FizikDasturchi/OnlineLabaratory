@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0d1f2b">
 <!-- Himoya: sahifa faqat o'zi va kerakli Google/Firebase manzillariga ulana oladi (begona saytga ma'lumot yuborib bo'lmaydi). Kutubxonaga yangi tashqi manzil qo'shsangiz — shu yerga ham qo'shing. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://telegram.org https://www.google.com/recaptcha/; connect-src 'self' https://*.googleapis.com https://*.google.com https://*.googleusercontent.com https://*.firebaseapp.com https://www.youtube.com; frame-src https://*.firebaseapp.com https://accounts.google.com https://*.google.com; img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com https://*.ytimg.com https://*.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://telegram.org https://www.google.com/recaptcha/; connect-src 'self' https://*.workers.dev https://*.googleapis.com https://*.google.com https://*.googleusercontent.com https://*.firebaseapp.com https://www.youtube.com; frame-src https://*.firebaseapp.com https://accounts.google.com https://*.google.com; img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com https://*.ytimg.com https://*.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>
 /* Kun/tun mavzusi: saqlangan tanlov, bo'lmasa qurilma sozlamasi */
@@ -1128,7 +1128,7 @@ if(window.Telegram && window.Telegram.WebApp){
 const DRIVE_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbz7UIDM2sPqE8IYJ9xT39arVGUFb17BG-witJo49iEVPRkP1NAK1g7LNtg56LeCdtbE/exec";
 
 // Har yangilanishda oshiriladi. Adminlarga bosh sahifada ko'rinadi (Telegramdagi nusxa eskirib qolganini aniqlash uchun).
-const APP_BUILD = "2026.11.24-3";
+const APP_BUILD = "2026.12.20-1";
 
 const ADMIN_EMAILS = ["muhammadsodiq0825@gmail.com","fizikdasturchi@gmail.com","nberdiqulova662@gmail.com"];
 
@@ -1565,9 +1565,9 @@ en:{
 };
 Object.keys(I18N_NOTIF).forEach(l => Object.assign(I18N[l], I18N_NOTIF[l]));
 const I18N_UI = {
-  uz:{heroCount:"{s} ta bölim, {m} ta material", themeToDark:"Tungi rejimga ötiş", themeToLight:"Kunduzgi rejimga ötiş"},
-  ru:{heroCount:"Разделов: {s}, материалов: {m}", themeToDark:"Включить тёмную тему", themeToLight:"Включить светлую тему"},
-  en:{heroCount:"{s} sections, {m} materials", themeToDark:"Switch to dark mode", themeToLight:"Switch to light mode"}
+  uz:{heroCount:"{s} ta bölim, {m} ta material", themeToDark:"Tungi rejimga ötiş", themeToLight:"Kunduzgi rejimga ötiş", tgStart:"Avval bot chatida /start bosing, keyin qayta urinib köring. Hozir brauzerda yuklanmoqda…", tgReopen:"Sessiya eskirgan. Ilovani yopib, bot orqali qayta oçing", tgWait:"Juda köp so'rov. Bir daqiqadan so'ng urining", tgSending:"Fayl botga yuborilmoqda…", tgSent:"✅ Fayl bot chatiga yuborildi", tgSentHint:"Telegram'da @Turkistan_Science_Bot chatini oçing", tgFail:"Botga yuborib bölmadi. Brauzer orqali yuklanmoqda…", tgBig:"Fayl katta (45 MB dan ortiq), brauzerda yuklanadi"},
+  ru:{heroCount:"Разделов: {s}, материалов: {m}", themeToDark:"Включить тёмную тему", themeToLight:"Включить светлую тему", tgStart:"Сначала нажмите /start в чате с ботом и повторите. Сейчас скачивается через браузер…", tgReopen:"Сессия устарела. Закройте приложение и откройте снова через бота", tgWait:"Слишком много запросов. Повторите через минуту", tgSending:"Файл отправляется боту…", tgSent:"✅ Файл отправлен в чат с ботом", tgSentHint:"Откройте чат с @Turkistan_Science_Bot", tgFail:"Не удалось отправить боту. Загрузка через браузер…", tgBig:"Файл большой (более 45 МБ), скачается в браузере"},
+  en:{heroCount:"{s} sections, {m} materials", themeToDark:"Switch to dark mode", themeToLight:"Switch to light mode", tgStart:"Press /start in the bot chat first, then try again. Downloading in the browser now…", tgReopen:"Session expired. Close the app and reopen it via the bot", tgWait:"Too many requests. Try again in a minute", tgSending:"Sending the file to the bot…", tgSent:"✅ File sent to the bot chat", tgSentHint:"Open the @Turkistan_Science_Bot chat", tgFail:"Could not send to the bot. Downloading in the browser…", tgBig:"Large file (over 45 MB), downloading in the browser"}
 };
 Object.keys(I18N_UI).forEach(l => Object.assign(I18N[l], I18N_UI[l]));
 
@@ -1655,6 +1655,63 @@ const HANDOFF_ID = (function(){
 })();
 // Ixtiyoriy: brauzerda "Telegramga qaytish" tugmasi uchun, masalan "https://t.me/BOT_USERNAME/APP_NOMI"
 const TG_RETURN_URL = "";
+
+// Telegram ichida "Yuklab oliş" faylni bot chatiga yuboradi. Bo'sh qolsa — eski usul (brauzerda yuklash).
+const TG_WORKER = "https://divine-frost-495e.fizikdasturchi.workers.dev";
+const TG_MAX_SEND = 45 * 1024 * 1024;   // Telegram bot 50 MB gacha yuboradi
+const tgBusy = {};
+
+// initData: avval Telegram obyektidan; bo'sh bo'lsa — manzil hash'idagi tgWebAppData (sessiyada saqlanadi)
+function tgInitData(){
+  try{
+    const w = window.Telegram && window.Telegram.WebApp;
+    if(w && w.initData) return w.initData;
+    const h = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
+    if(h) sessionStorage.setItem('tgInit', h);
+    return h || sessionStorage.getItem('tgInit') || '';
+  }catch(e){ return ''; }
+}
+
+// <a ... data-dl="fileId" data-fname="..." data-size="..." onclick="return tgDownload(this)">
+// true qaytsa — havola odatdagidek brauzerda ochiladi; false — bot chatiga yuboriladi.
+function tgDownload(a){
+  const init = tgInitData();
+  if(!init || !TG_WORKER) return true;
+  const fid = a.getAttribute('data-dl') || '';
+  if(!/^[A-Za-z0-9_-]{10,100}$/.test(fid)) return true;
+  const size = Number(a.getAttribute('data-size')) || 0;
+  if(size > TG_MAX_SEND){ toast(t('tgBig')); return true; }
+  if(tgBusy[fid]) return false;
+  tgBusy[fid] = true;
+  a.style.opacity = '.6';
+  const fname = a.getAttribute('data-fname') || '';
+  const w = window.Telegram && window.Telegram.WebApp;
+  const fallback = () => { try{ if(w && w.openLink) return w.openLink(a.href); }catch(e){} window.open(a.href, '_blank'); };
+  toast(t('tgSending'), '', 4000);
+  const fd = new FormData();
+  fd.append('initData', init);
+  fd.append('fileId', fid);
+  fd.append('fileName', fname);
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 90000);
+  fetch(TG_WORKER + '/sendfile', { method:'POST', body: fd, signal: ac.signal })
+    .then(async r => {
+      if(r.ok){
+        toast(t('tgSent') + ' — ' + t('tgSentHint'), 'ok', 6000);
+        try{ w.HapticFeedback.notificationOccurred('success'); }catch(e){}
+        return;
+      }
+      const tx = await r.text().catch(() => '');
+      if(r.status === 413){ toast(t('tgBig')); }
+      else if(/initiate conversation|blocked by the user|chat not found/i.test(tx)){ toast(t('tgStart'), 'err', 9000); }
+      else if(r.status === 403){ toast(t('tgReopen'), 'err', 8000); return; }
+      else if(r.status === 429){ toast(t('tgWait'), 'err', 6000); return; }
+      else { toast(t('tgFail'), 'err', 5000); }
+      fallback();
+    })
+    .catch(() => { toast(t('tgFail'), 'err', 5000); fallback(); })
+    .finally(() => { clearTimeout(tm); delete tgBusy[fid]; a.style.opacity = ''; });
+  return false;
+}
 
 const $ = id => document.getElementById(id);
 
@@ -2077,7 +2134,7 @@ function updateHomeSearch(){
                 </a>
               </div>
               <div class="book-actions">
-                ${dlHref && dlHref!=='#' ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(dlHref)}" target="_blank" rel="noopener">${escapeHtml(t('download'))}</a>` : ''}
+                ${dlHref && dlHref!=='#' ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(dlHref)}" target="_blank" rel="noopener" data-dl="${escapeHtml(jsId(b.driveFileId))}" data-fname="${escapeHtml(b.fileName||'')}" data-size="${Number(b.fileSize)||0}" onclick="return tgDownload(this)">${escapeHtml(t('download'))}</a>` : ''}
                 <a class="btn btn-outline btn-sm" href="#section/${escapeHtml(resolveSecId(b.sectionId||''))}">${escapeHtml(t('openSection'))}</a>
               </div>
             </div>`;
@@ -2379,7 +2436,7 @@ function drawBookList(){
           ${descAct ? `<div>${descAct}</div>` : ''}
         </div>
         <div class="book-actions">
-          ${dlHref !== '#' && dlHref ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(dlHref)}" target="_blank" rel="noopener">${escapeHtml(t('download'))}</a>` : ''}
+          ${dlHref !== '#' && dlHref ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(dlHref)}" target="_blank" rel="noopener" data-dl="${escapeHtml(jsId(b.driveFileId))}" data-fname="${escapeHtml(b.fileName||'')}" data-size="${Number(b.fileSize)||0}" onclick="return tgDownload(this)">${escapeHtml(t('download'))}</a>` : ''}
           ${canEdit ? `
             <button class="btn btn-outline btn-sm" onclick="editBookTitle('${jsId(id)}','${escapeAttr(b.title)}')">${escapeHtml(t('edit'))}</button>
             <button class="btn btn-danger btn-sm" onclick="deleteBook('${jsId(id)}')">${escapeHtml(t('del'))}</button>
