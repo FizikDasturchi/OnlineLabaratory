@@ -1704,7 +1704,7 @@ function tgDownload(a){
       if(r.status === 413){ toast(t('tgBig')); }
       else if(/initiate conversation|blocked by the user|chat not found/i.test(tx)){ toast(t('tgStart'), 'err', 9000); }
       else if(r.status === 403){ toast(t('tgReopen'), 'err', 8000); return; }
-      else if(r.status === 429){ toast(t('tgWait'), 'err', 6000); return; }
+      else if(r.status === 429 && /Juda ko'p so'rov/.test(tx)){ toast(t('tgWait'), 'err', 6000); return; }   // Worker'ning o'z cheklovi; Cloudflare limiti tugagan bo'lsa — brauzerga o'tamiz
       else { toast(t('tgFail'), 'err', 5000); }
       fallback();
     })
